@@ -1,0 +1,337 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private student account profile storing education background, interests, skills, and career preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student owning this profile.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified student email address (PII, owner-only access).",
+          "maxLength": 200
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "educationLevel": {
+          "type": "string",
+          "enum": ["High School", "Associate Degree", "Undergraduate", "Graduate / Master's", "PhD / Research", "Bootcamp / Self-Taught", "Recent Graduate"],
+          "description": "Current education level."
+        },
+        "institution": {
+          "type": "string",
+          "description": "School, college, or university name.",
+          "maxLength": 160
+        },
+        "major": {
+          "type": "string",
+          "description": "Field of study or academic concentration.",
+          "maxLength": 140
+        },
+        "graduationYear": {
+          "type": "string",
+          "description": "Expected or completed graduation year (4 digits or empty).",
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4})$"
+        },
+        "interests": {
+          "type": "array",
+          "description": "Bounded list of up to 12 student interests."
+        },
+        "skills": {
+          "type": "array",
+          "description": "Bounded list of up to 20 current student skills."
+        },
+        "careerGoals": {
+          "type": "string",
+          "description": "Student's narrative career goals, uncertainties, and target outcomes.",
+          "maxLength": 1000
+        },
+        "weeklyHours": {
+          "type": "number",
+          "description": "Hours available per week for skill development (1 to 60)."
+        },
+        "preferredWorkStyle": {
+          "type": "string",
+          "enum": ["Collaborative Teams", "Independent Deep Work", "Research & Analysis", "Creative & Design", "Leadership & Strategy", "Hands-On Building"],
+          "description": "Preferred daily work environment and collaboration style."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "email", "fullName", "educationLevel", "interests", "skills", "weeklyHours", "preferredWorkStyle", "createdAt", "updatedAt"]
+    },
+    "CareerAssessment": {
+      "title": "CareerAssessment",
+      "description": "Saved AI-generated career recommendation assessment for a student.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short assessment title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "description": "Executive summary of career guidance findings.",
+          "maxLength": 1600
+        },
+        "educationSnapshot": {
+          "type": "string",
+          "description": "Education context at time of assessment.",
+          "maxLength": 240
+        },
+        "focusPrompt": {
+          "type": "string",
+          "description": "Optional student question or preference focus.",
+          "maxLength": 500
+        },
+        "recommendations": {
+          "type": "array",
+          "description": "Up to 6 structured career recommendation objects."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "title", "summary", "educationSnapshot", "recommendations", "createdAt"]
+    },
+    "SkillGapAnalysis": {
+      "title": "SkillGapAnalysis",
+      "description": "Saved AI-generated skill gap analysis comparing student skills against a target career role.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetRole": {
+          "type": "string",
+          "description": "Target career role analyzed.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "readinessScore": {
+          "type": "number",
+          "description": "Calculated readiness percentage between 0 and 100."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Summary of skill alignment and priority next steps.",
+          "maxLength": 1600
+        },
+        "strengths": {
+          "type": "array",
+          "description": "Up to 12 existing strengths relevant to the target role."
+        },
+        "gaps": {
+          "type": "array",
+          "description": "Up to 12 structured skill gap items with current and target proficiency levels."
+        },
+        "recommendedProjects": {
+          "type": "array",
+          "description": "Up to 6 portfolio project recommendations closing the gaps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "targetRole", "readinessScore", "summary", "strengths", "gaps", "recommendedProjects", "createdAt"]
+    },
+    "LearningRoadmap": {
+      "title": "LearningRoadmap",
+      "description": "Saved personalized learning roadmap header with aggregate progress counters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetRole": {
+          "type": "string",
+          "description": "Target role for this roadmap.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "title": {
+          "type": "string",
+          "description": "Roadmap title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "description": "Overview of roadmap structure and outcomes.",
+          "maxLength": 1200
+        },
+        "totalWeeks": {
+          "type": "number",
+          "description": "Planned duration in weeks (1 to 52)."
+        },
+        "weeklyHours": {
+          "type": "number",
+          "description": "Planned study hours per week (1 to 60)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "archived"],
+          "description": "Current roadmap lifecycle state."
+        },
+        "completedMilestones": {
+          "type": "number",
+          "description": "Count of completed milestones (0 to 50)."
+        },
+        "totalMilestones": {
+          "type": "number",
+          "description": "Total milestones in subcollection (1 to 50)."
+        },
+        "progressPercent": {
+          "type": "number",
+          "description": "Percentage progress from 0 to 100."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "targetRole", "title", "summary", "totalWeeks", "weeklyHours", "status", "completedMilestones", "totalMilestones", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "RoadmapMilestone": {
+      "title": "RoadmapMilestone",
+      "description": "Individual milestone step belonging to a student's learning roadmap.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roadmapId": {
+          "type": "string",
+          "description": "Parent roadmap document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "number",
+          "description": "Sequence number (1 to 50)."
+        },
+        "phase": {
+          "type": "string",
+          "description": "Learning phase title.",
+          "maxLength": 80
+        },
+        "weekLabel": {
+          "type": "string",
+          "description": "Timeline label such as Weeks 1–2.",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "description": "Actionable milestone title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed guidance on what to learn or build.",
+          "maxLength": 800
+        },
+        "skills": {
+          "type": "array",
+          "description": "Up to 8 skill labels developed in this milestone."
+        },
+        "estimatedHours": {
+          "type": "number",
+          "description": "Estimated hours to complete (1 to 200)."
+        },
+        "resources": {
+          "type": "array",
+          "description": "Up to 5 recommended learning resource entries."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion state toggled by the student."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Personal study notes or reflection.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "roadmapId", "order", "phase", "weekLabel", "title", "description", "skills", "estimatedHours", "resources", "completed", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student profiles isolated per authenticated UID."
+    },
+    "/users/{userId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/CareerAssessment" },
+      "description": "Career recommendation assessments generated for the student."
+    },
+    "/users/{userId}/skillGapAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/SkillGapAnalysis" },
+      "description": "Skill gap analyses saved by the student."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/LearningRoadmap" },
+      "description": "Personalized learning roadmaps with summary progress."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/RoadmapMilestone" },
+      "description": "Ordered learning milestones within a roadmap."
+    }
+  }
+}

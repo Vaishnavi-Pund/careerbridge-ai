@@ -1,0 +1,6 @@
+{
+  "name": "CareerBridge AI — Education & Career Intelligence",
+  "description": "From career confusion to a clear, actionable next step. AI-powered career recommendations, skill gap analysis, and personalized learning roadmaps for students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

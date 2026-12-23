@@ -1,0 +1,345 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Primitive Helpers ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isBoundedMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function profileExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function roadmapRef(userId, roadmapId) {
+      return /databases/$(database)/documents/users/$(userId)/roadmaps/$(roadmapId);
+    }
+
+    // ---- Entity Validation Blueprints (Create & Update) ----
+    function isValidStudentProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'fullName', 'educationLevel',
+          'institution', 'major', 'graduationYear',
+          'interests', 'skills', 'careerGoals',
+          'weeklyHours', 'preferredWorkStyle', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'email', 'fullName', 'educationLevel',
+          'institution', 'major', 'graduationYear',
+          'interests', 'skills', 'careerGoals',
+          'weeklyHours', 'preferredWorkStyle', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.email, 3, 200)
+        && isBoundedString(data.fullName, 1, 120)
+        && data.educationLevel in [
+          'High School',
+          'Associate Degree',
+          'Undergraduate',
+          'Graduate / Master\'s',
+          'PhD / Research',
+          'Bootcamp / Self-Taught',
+          'Recent Graduate'
+        ]
+        && isBoundedString(data.institution, 0, 160)
+        && isBoundedString(data.major, 0, 140)
+        && isBoundedString(data.graduationYear, 0, 10)
+        && data.graduationYear.matches('^(|[0-9]{4})$')
+        && isBoundedStringList(data.interests, 12)
+        && isBoundedStringList(data.skills, 20)
+        && isBoundedString(data.careerGoals, 0, 1000)
+        && data.weeklyHours is number
+        && data.weeklyHours >= 1
+        && data.weeklyHours <= 60
+        && data.preferredWorkStyle in [
+          'Collaborative Teams',
+          'Independent Deep Work',
+          'Research & Analysis',
+          'Creative & Design',
+          'Leadership & Strategy',
+          'Hands-On Building'
+        ]
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerAssessment(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'summary', 'educationSnapshot',
+          'focusPrompt', 'recommendations', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'summary', 'educationSnapshot',
+          'focusPrompt', 'recommendations', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.title, 1, 160)
+        && isBoundedString(data.summary, 1, 1600)
+        && isBoundedString(data.educationSnapshot, 1, 240)
+        && isBoundedString(data.focusPrompt, 0, 500)
+        && isBoundedMapList(data.recommendations, 6)
+        && data.recommendations.size() >= 1
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSkillGapAnalysis(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'targetRole', 'readinessScore', 'summary',
+          'strengths', 'gaps', 'recommendedProjects', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'targetRole', 'readinessScore', 'summary',
+          'strengths', 'gaps', 'recommendedProjects', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.targetRole, 1, 140)
+        && data.readinessScore is number
+        && data.readinessScore >= 0
+        && data.readinessScore <= 100
+        && isBoundedString(data.summary, 1, 1600)
+        && isBoundedStringList(data.strengths, 12)
+        && isBoundedMapList(data.gaps, 12)
+        && data.gaps.size() >= 1
+        && isBoundedMapList(data.recommendedProjects, 6)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLearningRoadmap(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'targetRole', 'title', 'summary',
+          'totalWeeks', 'weeklyHours', 'status',
+          'completedMilestones', 'totalMilestones', 'progressPercent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'targetRole', 'title', 'summary',
+          'totalWeeks', 'weeklyHours', 'status',
+          'completedMilestones', 'totalMilestones', 'progressPercent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isBoundedString(data.targetRole, 1, 140)
+        && isBoundedString(data.title, 1, 160)
+        && isBoundedString(data.summary, 1, 1200)
+        && data.totalWeeks is number
+        && data.totalWeeks >= 1
+        && data.totalWeeks <= 52
+        && data.weeklyHours is number
+        && data.weeklyHours >= 1
+        && data.weeklyHours <= 60
+        && data.status in ['active', 'completed', 'archived']
+        && data.completedMilestones is number
+        && data.completedMilestones >= 0
+        && data.completedMilestones <= 50
+        && data.totalMilestones is number
+        && data.totalMilestones >= 1
+        && data.totalMilestones <= 50
+        && data.completedMilestones <= data.totalMilestones
+        && data.progressPercent is number
+        && data.progressPercent >= 0
+        && data.progressPercent <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmapMilestone(data, userId, roadmapId) {
+      return data.keys().hasAll([
+          'ownerId', 'roadmapId', 'order', 'phase', 'weekLabel',
+          'title', 'description', 'skills', 'estimatedHours',
+          'resources', 'completed', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'roadmapId', 'order', 'phase', 'weekLabel',
+          'title', 'description', 'skills', 'estimatedHours',
+          'resources', 'completed', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.roadmapId == roadmapId
+        && isValidId(data.roadmapId)
+        && data.order is number
+        && data.order >= 1
+        && data.order <= 50
+        && isBoundedString(data.phase, 1, 80)
+        && isBoundedString(data.weekLabel, 1, 40)
+        && isBoundedString(data.title, 1, 140)
+        && isBoundedString(data.description, 1, 800)
+        && isBoundedStringList(data.skills, 8)
+        && data.estimatedHours is number
+        && data.estimatedHours >= 1
+        && data.estimatedHours <= 200
+        && isBoundedMapList(data.resources, 5)
+        && data.completed is bool
+        && isBoundedString(data.notes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- /users/{userId} (PII Isolated, Owner-Only) ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'educationLevel', 'institution', 'major',
+          'graduationYear', 'interests', 'skills', 'careerGoals',
+          'weeklyHours', 'preferredWorkStyle', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---- /users/{userId}/assessments/{assessmentId} ----
+      match /assessments/{assessmentId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(assessmentId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(assessmentId)
+          && isValidCareerAssessment(incoming(), userId)
+          && incoming().createdAt == request.time
+          && profileExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(assessmentId);
+      }
+
+      // ---- /users/{userId}/skillGapAnalyses/{analysisId} ----
+      match /skillGapAnalyses/{analysisId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(analysisId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isValidSkillGapAnalysis(incoming(), userId)
+          && incoming().createdAt == request.time
+          && profileExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(analysisId);
+      }
+
+      // ---- /users/{userId}/roadmaps/{roadmapId} ----
+      match /roadmaps/{roadmapId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(roadmapId)
+          && isValidLearningRoadmap(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().status == 'active'
+          && incoming().completedMilestones == 0
+          && incoming().progressPercent == 0
+          && profileExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(roadmapId)
+          && isValidLearningRoadmap(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'archived'
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedMilestones', 'progressPercent', 'status', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'summary', 'weeklyHours', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+
+        // ---- /users/{userId}/roadmaps/{roadmapId}/milestones/{milestoneId} ----
+        match /milestones/{milestoneId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(roadmapId)
+            && isValidId(milestoneId);
+          allow list: if isOwner(userId)
+            && resource.data.ownerId == request.auth.uid
+            && resource.data.roadmapId == roadmapId;
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(roadmapId)
+            && isValidId(milestoneId)
+            && isValidRoadmapMilestone(incoming(), userId, roadmapId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && incoming().completed == false
+            && existsAfter(roadmapRef(userId, roadmapId))
+            && getAfter(roadmapRef(userId, roadmapId)).data.ownerId == userId;
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(roadmapId)
+            && isValidId(milestoneId)
+            && isValidRoadmapMilestone(incoming(), userId, roadmapId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().roadmapId == existing().roadmapId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && get(roadmapRef(userId, roadmapId)).data.status != 'archived'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'completed', 'notes', 'updatedAt'
+            ]);
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(roadmapId)
+            && isValidId(milestoneId);
+        }
+      }
+    }
+  }
+}
